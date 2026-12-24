@@ -511,16 +511,17 @@ vise.on_tick(function(dt: number)
 	-- needle: a soft red glow, then a tapered row of round dots, hot at the tip
 	local th = math.rad(START + L)
 	local co, si = math.cos(th), math.sin(th)
-	for i = 0, 5 do
-		local r = R * (0.42 + 0.45 * i / 5)
-		local gr = R * 0.10
+	-- 4.2: 3 glow blobs (was 6) and 16 needle dots (was 30), each a little bigger: fewer sprites a frame
+	for i = 0, 2 do
+		local r = R * (0.42 + 0.45 * i / 2)
+		local gr = R * 0.13
 		sprite(tex.glow, cx + r * co, cy + r * si, gr * 2, gr * 2, 255, 50, 40, a * 0.32)
 	end
-	local N = 30
+	local N = 16
 	for i = 0, N - 1 do
 		local t = i / (N - 1)
 		local r = R * (0.40 + 0.475 * t)
-		local rad = R * (0.021 - 0.0125 * t)
+		local rad = R * (0.024 - 0.008 * t)
 		sprite(tex.dot, cx + r * co, cy + r * si, rad * 2, rad * 2,
 			200 + 55 * t, 30 + 170 * t * t, 28 + 150 * t * t, a)
 	end
@@ -566,4 +567,4 @@ vise.on_tick(function(dt: number)
 	Draw.end_frame()
 end)
 
-log("loaded v4.1 (" .. OPT.units .. ": upright arc, dot needle, fuel, engine, nitrous)")
+log("loaded v4.2 (" .. OPT.units .. ": upright arc, dot needle, fuel, engine, nitrous)")

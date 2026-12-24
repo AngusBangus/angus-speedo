@@ -24,7 +24,7 @@ The dial shows at the bottom right while you're in a vehicle and fades out when 
 
 ## Install
 
-Download `AngusSpeedo-4.1.zip` from [Releases](../../releases) and copy its `scripts` folder into your VISE folder (the one with `vise_core.dll`):
+Download `AngusSpeedo-4.2.zip` from [dist](dist/AngusSpeedo-4.2.zip) and copy its `scripts` folder into your VISE folder (the one with `vise_core.dll`):
 
 ```
 scripts\angus_speedo.luau
