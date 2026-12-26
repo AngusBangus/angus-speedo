@@ -18,7 +18,7 @@ The dial shows at the bottom right while you're in a vehicle and fades out when 
 ## Requirements
 
 - GTA VI 1.0.2.1 (Xbox Series build) on PC through VODKA
-- VISE 0.7.1 or newer (tested on 0.7.1 and 0.9.1)
+- VISE 0.7.1 or newer
 
 ## Install
 
@@ -41,7 +41,7 @@ Delete `scripts\angus_speedo.luau` and the `scripts\angus_speedo` folder.
 
 ## Changes
 
-**5.0** Real engine RPM, the right gear, no more delay, round on ultrawide screens. Thanks to the player who reported it.
+**5.0** Real engine RPM, the right gear, no more delay, round on ultrawide screens. Thanks to the player who reported it. Brand new: if something looks wrong, open an issue; [4.2](dist/AngusSpeedo-4.2.zip) is still here.
 
 ## Credits
 
