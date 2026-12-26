@@ -6,16 +6,14 @@ A real-gauge tachometer and digital speedometer for **GTA VI on PC**, running on
 
 ## Features
 
-- **Tachometer that moves like a real gauge.** The lit RPM arc follows a glowing needle on a spring: it swings and settles, drops on upshifts, trembles at idle and bounces off the rev limiter.
-- **Digital speed** in mph or km/h, with the current **gear** (N, R, 1–9).
+- **Tachometer on the engine's real RPM.** The lit arc and the glowing needle follow the game's own reading, shifts and rev limiter included.
+- **Digital speed** in mph or km/h without delay, with the current **gear** (N, R, 1–9). The gear is measured from RPM against road speed, so a shift shows as it happens. Get in while the car is rolling and it can be one off until you stop once.
 - **Fuel gauge** from the game's real tank level, blinking red when you're low.
 - **Engine health gauge**, orange when hurt and blinking red when it's nearly dead.
 - **Nitrous indicator** on cars that have it, lit up while it fires.
-- **Sharp on any screen.** Everything is drawn upright from high-resolution textures, so the dial stays perfectly round.
+- **Round on any screen**, ultrawide included. If it still looks stretched on yours, type your shape into `aspect` in the settings (for example `21 / 9`).
 
 The dial shows at the bottom right while you're in a vehicle and fades out when you get out.
-
-> GTA VI gives scripts no real RPM reading, so RPM is worked out from road speed, the car's gear count and top speed, and your throttle.
 
 ## Requirements
 
@@ -24,7 +22,7 @@ The dial shows at the bottom right while you're in a vehicle and fades out when 
 
 ## Install
 
-Download `AngusSpeedo-4.2.zip` from [dist](dist/AngusSpeedo-4.2.zip) and copy its `scripts` folder into your VISE folder (the one with `vise_core.dll`):
+Download `AngusSpeedo-5.0.zip` from [dist](dist/AngusSpeedo-5.0.zip) and copy its `scripts` folder into your VISE folder (the one with `vise_core.dll`):
 
 ```
 scripts\angus_speedo.luau
@@ -35,11 +33,15 @@ VISE picks it up on its own, even with the game running.
 
 ## Settings
 
-Edit the `OPT` block at the top of `scripts\angus_speedo.luau`: units, position, size, needle stiffness and the low-fuel warning. Save, and VISE reloads it in game.
+Edit the `OPT` block at the top of `scripts\angus_speedo.luau`: units, position, size, screen shape, needle stiffness and the low-fuel warning. Save, and VISE reloads it in game.
 
 ## Remove
 
 Delete `scripts\angus_speedo.luau` and the `scripts\angus_speedo` folder.
+
+## Changes
+
+**5.0** Real engine RPM, the right gear, no more delay, round on ultrawide screens. Thanks to the player who reported it.
 
 ## Credits
 

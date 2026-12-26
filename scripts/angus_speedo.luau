@@ -1,10 +1,10 @@
 --!nonstrict
--- Angus Speedo 4: tachometer, digital speed, gear, fuel, engine health, nitrous.
+-- Angus Speedo 5: tachometer, digital speed, gear, fuel, engine health, nitrous.
 -- Everything is drawn upright: the game stretches turned sprites into ellipses, so
 -- the lit arc is made of pieces cut in place (scripts\angus_speedo\arc.png) and
--- the needle is a row of round dots. Fuel and engine health are the game's own
--- readings; RPM is worked out from speed, gears and throttle (the game has no RPM
--- reading for scripts).
+-- the needle is a row of round dots. Speed, engine RPM, fuel and engine health are the
+-- game's own readings. The gear is worked out from RPM against road speed: each gear has
+-- its own ratio, so a shift shows the moment the engine drops or jumps to another one.
 -- Edit the values below and save: VISE reloads the script on its own.
 
 local Draw = require("ui_kit_draw")
@@ -163,8 +163,9 @@ local OPT = {
 	right = 40, -- gap from the right edge (UI units; the screen is 1080 high)
 	bottom = 30, -- gap from the bottom edge
 	size = 300, -- dial diameter (UI units)
-	needle_spring = 150, -- higher: snappier needle
-	needle_damping = 0.78, -- below 1: a little overshoot, like a real needle
+	needle_spring = 1100, -- higher: snappier needle
+	needle_damping = 0.85, -- below 1: a little overshoot, like a real needle
+	aspect = 0, -- 0: the screen's own shape. Still stretched? Type it in: 21 / 9, 32 / 9, 3440 / 1440
 	low_fuel = 0.15, -- fuel share where the fuel gauge turns red
 }
 
@@ -286,6 +287,112 @@ local function bar(x: number, y: number, w: number, h: number, frac: number, c: 
 	Draw.set_alpha(1)
 end
 
+-- The screen's shape: without it everything is drawn for 16:9 and an ultrawide stretches it.
+local screen_at, screen_said = -1, ""
+local function read_screen(now: number)
+	if now < screen_at or type(Draw.set_screen) ~= "function" then
+		return
+	end
+	screen_at = now + 5
+	if OPT.aspect > 0 then
+		Draw.set_screen(1080 * OPT.aspect, 1080)
+		return
+	end
+	local bw, bh = buffer.create(16), buffer.create(16)
+	local w, h = 0, 0
+	if call("GRAPHICS::GET_ACTUAL_SCREEN_RESOLUTION", "buf,buf->", bw, bh) then
+		w, h = buffer.readi32(bw, 0), buffer.readi32(bh, 0)
+	end
+	local ok_a, ratio = call("GRAPHICS::GET_SCREEN_ASPECT_RATIO", "->f32")
+	local good = ok_a and type(ratio) == "number" and ratio > 1 and ratio < 6
+	if w >= 320 and h >= 200 then
+		-- the two can differ (an ultrawide picture in a 16:9 game): the wider one is what you see
+		Draw.set_screen(if good and ratio > w / h + 0.02 then h * ratio else w, h)
+	elseif good then
+		Draw.set_screen(1080 * ratio, 1080)
+	end
+	local said = string.format("screen %d x %d, shape %.3f", w, h, if good then ratio else 0)
+	if said ~= screen_said then
+		screen_said = said
+		log(said)
+	end
+end
+
+-- The gear, from the engine's RPM and the road speed. In one gear RPM / speed is always the
+-- same number, and each gear has its own. They are learned as you drive, for each car.
+local G = { n = 6, gear = 1, ratio = {} :: { [number]: number }, steady = 0, mean = 0, sure = false }
+function G.reset(n: number)
+	G.n, G.gear, G.ratio, G.steady, G.mean, G.sure = n, 1, {}, 0, 0, false
+end
+function G.step(rpm: number, ms: number, dt: number, guess: number, gas: boolean): number
+	if ms < 0.6 then
+		G.gear, G.steady, G.sure = 1, 0, true -- every car pulls away in first
+		return 1
+	end
+	if ms < 2.5 or rpm < 100 then
+		G.steady = 0
+		return G.gear
+	end
+	local k = rpm / ms
+	-- a gear that is known: past halfway to it counts, so the shift shows while it happens
+	local best, off = nil :: number?, math.huge
+	for g, q in G.ratio do
+		local d = math.abs(math.log(k / q))
+		if d < off then
+			best, off = g, d
+		end
+	end
+	if best ~= nil and off < 0.10 then
+		G.gear = best
+	end
+	-- the same number for a moment: the clutch is closed, this is a gear
+	if G.mean > 0 and math.abs(k / G.mean - 1) < 0.03 then
+		G.steady += dt
+		G.mean += (k - G.mean) * 0.2
+	else
+		G.steady, G.mean = 0, k
+	end
+	if G.steady < 0.10 then
+		return G.gear
+	end
+	if best ~= nil and off < 0.06 then
+		if G.ratio[best] then
+			G.ratio[best] += (G.mean - G.ratio[best]) * 0.05
+		end
+		return G.gear
+	end
+	if best ~= nil and off < 0.10 then
+		return G.gear
+	end
+	-- coasting with the clutch open sits at idle: that is no gear
+	if not gas and rpm < 1100 then
+		return G.gear
+	end
+	if next(G.ratio) == nil then
+		G.gear = if G.sure then 1 else math.clamp(guess, 1, G.n) -- got in while it rolled: the best guess until you stop once
+		G.ratio[G.gear] = G.mean
+		return G.gear
+	end
+	-- a new one: above the known gear with the next higher ratio, below the one with the next lower
+	local over, under = 0, G.n + 1
+	for g, q in G.ratio do
+		if q > G.mean and g > over then
+			over = g
+		elseif q < G.mean and g < under then
+			under = g
+		end
+	end
+	if over + 1 < under then
+		local g = if over > 0 then over + 1 else under - 1
+		if g >= 1 and g <= G.n then
+			G.ratio[g], G.gear = G.mean, g
+		end
+	elseif not G.sure or G.ratio[1] ~= nil and G.mean > G.ratio[1] * 1.1 then
+		G.ratio = {} -- counted wrong (or other parts on the car): learn again
+	end
+	return G.gear
+end
+
 -- State -----------------------------------------------------------------------
 
 local fade = 0
@@ -309,6 +416,7 @@ local engine = 1
 local has_nos = false
 local nos_on = false
 local fuel_said = false
+local rpm_said = false
 local eng_max = 0
 local eng_said = false
 local fb1, fb2 = buffer.create(32), buffer.create(32)
@@ -366,6 +474,7 @@ vise.on_tick(function(dt: number)
 	dt = math.clamp(dt, 0, 0.1)
 	clock += dt
 	load_textures(clock)
+	read_screen(clock)
 
 	local ok_me, me = call("PLAYER::PLAYER_PED_ID", "->h")
 	local car: string? = nil
@@ -393,6 +502,7 @@ vise.on_tick(function(dt: number)
 			local ok_g, g = call("VEHICLE::_GET_NUM_AVAILABLE_VEHICLE_GEARS", "h->i32", car)
 			gears = if ok_g and type(g) == "number" and g >= 1 and g <= 10 then g else 6
 			speed_s, shown, gear = ms * MS_TO, ms * MS_TO, 0
+			G.reset(gears)
 			next_slow = 0
 			eng_max, eng_said, engine = 0, false, 1
 			if not logged then
@@ -414,13 +524,24 @@ vise.on_tick(function(dt: number)
 	end
 
 	local speed = ms * MS_TO
-	speed_s += (speed - speed_s) * math.clamp(dt * 12, 0, 1)
+	speed_s = speed
 	local accel = if dt > 0 then (ms - last_ms) / dt else 0
 	last_ms = ms
 	accel_s += (accel - accel_s) * math.clamp(dt * 6, 0, 1)
 	local gas = key("W") or pad("RIGHT_TRIGGER") or pad("RT") or accel_s > 1.2
 
 	local f = math.clamp(speed_s / math.max(top, 1), 0, 1.1)
+	-- the game's engine RPM (the function carries another one's name in the lists; -1: this vehicle has none)
+	local ok_rpm, rpm = false, nil :: any
+	if car ~= nil then
+		ok_rpm, rpm = call("VEHICLE::GET_VEHICLE_ENVEFF_SCALE", "h->f32", car)
+	end
+	local real = ok_rpm and type(rpm) == "number" and rpm == rpm and rpm >= 50 and rpm < 30000
+	if not rpm_said and real then
+		rpm_said = true
+		log(string.format("engine RPM is the game's own: %.0f", rpm))
+	end
+
 	if car == nil or not running then
 		gear = 0
 	elseif back then
@@ -437,6 +558,11 @@ vise.on_tick(function(dt: number)
 		while gear > 1 and f < edge(gear - 1) - 0.04 do
 			gear -= 1
 		end
+	end
+	if real and running and gear >= 1 then
+		gear = G.step(rpm, ms, dt, gear, gas)
+	elseif ms < 0.6 then
+		G.gear, G.steady, G.sure = 1, 0, true
 	end
 
 	local IDLE = 0.088
@@ -457,15 +583,17 @@ vise.on_tick(function(dt: number)
 			target = 0.97
 		end
 	end
-	if running and car ~= nil and target >= 0.95 then
+	if real and running and car ~= nil then
+		target = math.clamp(rpm / 8000, 0, 1) -- the dial goes to 8 x 1000
+	elseif running and car ~= nil and target >= 0.95 then
 		target = 0.93 + 0.04 * (0.5 + 0.5 * math.sin(clock * 38))
 	end
-	rpm_t += (target - rpm_t) * math.clamp(dt * 7, 0, 1)
+	rpm_t = if real then target else rpm_t + (target - rpm_t) * math.clamp(dt * 7, 0, 1)
 
 	local k = OPT.needle_spring
 	local c = 2 * math.sqrt(k) * OPT.needle_damping
 	local aim = rpm_t
-	if running and car ~= nil and rpm_t < 0.14 then
+	if not real and running and car ~= nil and rpm_t < 0.14 then
 		aim += 0.003 * math.sin(clock * 31) + 0.002 * math.sin(clock * 17.3)
 	end
 	local steps = math.max(1, math.ceil(dt / 0.008))
@@ -475,7 +603,10 @@ vise.on_tick(function(dt: number)
 		needle += needle_v * h
 	end
 	needle = math.clamp(needle, 0, 1.01)
-	shown += (speed_s - shown) * math.clamp(dt * 8, 0, 1)
+	-- the number: as it is, only a flicker of less than half a unit is held back
+	if math.abs(speed_s - shown) > 0.5 or speed_s < 0.5 then
+		shown = speed_s
+	end
 
 	if not tex_ready then
 		return
@@ -567,4 +698,4 @@ vise.on_tick(function(dt: number)
 	Draw.end_frame()
 end)
 
-log("loaded v4.2 (" .. OPT.units .. ": upright arc, dot needle, fuel, engine, nitrous)")
+log("loaded v5.0 (" .. OPT.units .. ": upright arc, dot needle, fuel, engine, nitrous)")
