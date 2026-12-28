@@ -13,7 +13,7 @@ A real-gauge tachometer and digital speedometer for **GTA VI on PC**, running on
 - **Nitrous indicator** on cars that have it, lit up while it fires.
 - **Round on any screen**, ultrawide included. If it still looks stretched on yours, type your shape into `aspect` in the settings (for example `21 / 9`).
 
-The dial shows at the bottom right while you're in a vehicle and fades out when you get out.
+The dial shows at the bottom right while you're in a vehicle and fades out when you get out. Helicopters and planes have no dial.
 
 ## Requirements
 
@@ -22,7 +22,7 @@ The dial shows at the bottom right while you're in a vehicle and fades out when 
 
 ## Install
 
-Download `AngusSpeedo-5.0.zip` from [dist](dist/AngusSpeedo-5.0.zip) and copy its `scripts` folder into your VISE folder (the one with `vise_core.dll`):
+Download `AngusSpeedo-5.1.zip` from [dist](dist/AngusSpeedo-5.1.zip) and copy its `scripts` folder into your VISE folder (the one with `vise_core.dll`):
 
 ```
 scripts\angus_speedo.luau
@@ -41,7 +41,9 @@ Delete `scripts\angus_speedo.luau` and the `scripts\angus_speedo` folder.
 
 ## Changes
 
-**5.0** Real engine RPM, the right gear, no more delay, round on ultrawide screens. Thanks to the player who reported it. Brand new: if something looks wrong, open an issue; [4.2](dist/AngusSpeedo-4.2.zip) is still here.
+**5.1** Helicopters and planes are left alone now. Every earlier version asked any vehicle for its number of gears, and an aircraft has no gearbox to read: that could close the game as you got in. Now only cars, motorbikes and quads are asked, and helicopters and planes have no dial. Please update.
+
+**5.0** Real engine RPM, the right gear, no more delay, round on ultrawide screens. Thanks to the player who reported it. If something looks wrong, open an issue.
 
 ## Credits
 

@@ -5,6 +5,7 @@
 -- the needle is a row of round dots. Speed, engine RPM, fuel and engine health are the
 -- game's own readings. The gear is worked out from RPM against road speed: each gear has
 -- its own ratio, so a shift shows the moment the engine drops or jumps to another one.
+-- Aircraft have no dial. Only cars, motorbikes and quads are asked for their gears.
 -- Edit the values below and save: VISE reloads the script on its own.
 
 local Draw = require("ui_kit_draw")
@@ -467,6 +468,57 @@ local function read_slow(car: string)
 	end
 end
 
+-- Does it fly? A helicopter or plane gets no dial and is asked nothing else. The answer is
+-- remembered while you sit in it; until the game gives one the vehicle is left alone.
+-- If it still says nothing after 60 frames it counts as a car (its gears stay unasked).
+local A = { last = nil :: string?, says = nil :: boolean?, tries = 0 }
+function A.flies(v: string): boolean
+	if v ~= A.last then
+		A.last, A.says, A.tries = v, nil, 0
+	end
+	if A.says ~= nil then
+		return A.says
+	end
+	A.tries += 1
+	local ok_m, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", v)
+	if ok_m and model ~= nil and model ~= 0 then
+		local ok_h, heli = call("VEHICLE::IS_THIS_MODEL_A_HELI", "u64->b", model)
+		local ok_p, plane = call("VEHICLE::IS_THIS_MODEL_A_PLANE", "u64->b", model)
+		if ok_h and heli == true or ok_p and plane == true then
+			A.says = true
+		elseif ok_h and heli == false and ok_p and plane == false then
+			A.says = false
+		end
+	end
+	if A.says == nil and A.tries >= 60 then
+		A.says = false
+		log("the game does not say what this vehicle is: taken for a car")
+	end
+	return A.says ~= false
+end
+
+-- How many gears. The game reads them from the gearbox without looking whether there is one,
+-- and closes when there is none: only what surely has one is asked. nil: not asked, or no answer.
+local function read_gears(car: string): number?
+	local ok_m, model = call("ENTITY::GET_ENTITY_MODEL", "h->u64", car)
+	if not ok_m or model == nil or model == 0 then
+		return nil
+	end
+	-- the game calls a bicycle a bike too
+	local ok_b, pedals = call("VEHICLE::IS_THIS_MODEL_A_BICYCLE", "u64->b", model)
+	if not ok_b or pedals ~= false then
+		return nil
+	end
+	for _, kind in { "VEHICLE::IS_THIS_MODEL_A_CAR", "VEHICLE::IS_THIS_MODEL_A_BIKE", "VEHICLE::IS_THIS_MODEL_A_QUADBIKE" } do
+		local ok_k, yes = call(kind, "u64->b", model)
+		if ok_k and yes == true then
+			local ok_g, g = call("VEHICLE::_GET_NUM_AVAILABLE_VEHICLE_GEARS", "h->i32", car)
+			return if ok_g and type(g) == "number" then g else nil
+		end
+	end
+	return nil
+end
+
 vise.on_tick(function(dt: number)
 	if not vise.native.available() then
 		return
@@ -480,7 +532,9 @@ vise.on_tick(function(dt: number)
 	local car: string? = nil
 	if ok_me and valid(me) then
 		local ok_c, c = call("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", me, false)
-		if ok_c and valid(c) then
+		if not ok_c or not valid(c) then
+			A.last = nil -- on foot: the next one is looked up afresh
+		elseif not A.flies(c) then
 			car = c
 		end
 	end
@@ -499,8 +553,8 @@ vise.on_tick(function(dt: number)
 			car_last = car
 			local ok_t, t = call("VEHICLE::GET_VEHICLE_ESTIMATED_MAX_SPEED", "h->f32", car)
 			top = if ok_t and type(t) == "number" and t > 1 then t * MS_TO else 160
-			local ok_g, g = call("VEHICLE::_GET_NUM_AVAILABLE_VEHICLE_GEARS", "h->i32", car)
-			gears = if ok_g and type(g) == "number" and g >= 1 and g <= 10 then g else 6
+			local g = read_gears(car)
+			gears = if g ~= nil and g >= 1 and g <= 10 then g else 6
 			speed_s, shown, gear = ms * MS_TO, ms * MS_TO, 0
 			G.reset(gears)
 			next_slow = 0

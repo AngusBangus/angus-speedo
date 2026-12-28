@@ -27,6 +27,7 @@ local vise = {
 	gameui = { picture_load = function(_, n) return n end },
 	native = { available = function() return true end, handle_valid = function(h) return h ~= "" end, call = function(n, sig, a, b, c, ...)
 		if n == "PLAYER::PLAYER_PED_ID" then return "me" elseif n == "PED::GET_VEHICLE_PED_IS_USING" then return S.there and "car" or ""
+		elseif n == "ENTITY::GET_ENTITY_MODEL" then return 5 elseif string.find(n, "IS_THIS_MODEL_A_", 1, true) then return n == "VEHICLE::IS_THIS_MODEL_A_CAR"
 		elseif n == "ENTITY::GET_ENTITY_SPEED" then return S.v elseif n == "ENTITY::GET_ENTITY_SPEED_VECTOR" then return 0, S.v, 0 elseif n == "VEHICLE::GET_IS_VEHICLE_ENGINE_RUNNING" then return true
 		elseif n == "VEHICLE::GET_VEHICLE_ESTIMATED_MAX_SPEED" then return 62 elseif n == "VEHICLE::_GET_NUM_AVAILABLE_VEHICLE_GEARS" then return 6
 		elseif n == "VEHICLE::GET_VEHICLE_ENVEFF_SCALE" then return if S.norpm then -1 else S.rpm elseif n == "VEHICLE::GET_VEHICLE_ENGINE_HEALTH" then return 1000 elseif n == "VEHICLE::_HAS_NITROUS" then return false
